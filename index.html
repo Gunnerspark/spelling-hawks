@@ -129,8 +129,6 @@ details.words{margin-top:12px} details.words summary{cursor:pointer;font-weight:
 .box::before{content:"";position:absolute;left:8px;right:8px;top:48%;border-top:2px dashed var(--line);pointer-events:none}
 .box::after{content:"";position:absolute;left:8px;right:8px;top:78%;border-top:2px solid var(--line);pointer-events:none}
 .box canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
-.box .guess{position:absolute;right:5px;bottom:1px;font-family:Andika,sans-serif;font-weight:700;font-size:1rem;color:var(--violet);pointer-events:none}
-.box .guess.soft{opacity:.6}
 .box.filled{border-color:var(--violet)}
 .box .erase{position:absolute;left:2px;top:2px;width:26px;height:26px;border-radius:50%;border:0;background:var(--coral);color:#fff;font-weight:900;line-height:1;display:none;cursor:pointer;font-size:.9rem}
 .box.filled .erase{display:block}
@@ -351,142 +349,6 @@ var SENTENCES = {
   "laid":"The hen ___ an egg in the straw.", "said":"\"Good morning!\" ___ the teacher.", "enter":"Knock before you ___ the room.",
   "railroad":"The train chugged down the ___ tracks."
 };
-</script>
-
-<script>
-/* ===================== HANDWRITING RECOGNIZER =====================
-   $P point-cloud matcher (Vatavu, Anthony & Wobbrock) with hand-built stroke templates for print letters.
-   Direction- and stroke-order-invariant; leans toward the expected letter on close calls. */
-var Recog = (function () {
-  var N = 48;
-  function dist(a, b) { var dx = a.x - b.x, dy = a.y - b.y; return Math.sqrt(dx * dx + dy * dy); }
-  function L(x1, y1, x2, y2) { return [{ x: x1, y: y1 }, { x: x2, y: y2 }]; }
-  function P() { var out = []; for (var i = 0; i < arguments.length; i++) out.push({ x: arguments[i][0], y: arguments[i][1] }); return out; }
-  function A(cx, cy, r, a0, a1) {
-    var out = [], step = a1 >= a0 ? 8 : -8, n = Math.round(Math.abs(a1 - a0) / 8);
-    for (var i = 0; i <= n; i++) { var t = (a0 + step * i) * Math.PI / 180; out.push({ x: cx + r * Math.cos(t), y: cy + r * Math.sin(t) }); }
-    return out;
-  }
-  function DOT(x, y) { return [{ x: x, y: y }, { x: x + 1, y: y + 1 }]; }
-  var RAW = [];
-  function add(letter) { RAW.push({ letter: letter, strokes: Array.prototype.slice.call(arguments, 1) }); }
-  add('a', A(27, 75, 25, 0, 360), L(52, 50, 52, 100));
-  add('a', A(27, 75, 25, 0, 360), L(52, 58, 52, 100), L(52, 100, 60, 100));
-  add('b', L(5, 0, 5, 100), A(30, 75, 25, 0, 360));
-  add('c', A(30, 75, 25, 45, 315));
-  add('d', A(27, 75, 25, 0, 360), L(52, 0, 52, 100));
-  add('e', L(5, 75, 55, 75), A(30, 75, 25, 0, -300));
-  add('f', A(35, 22, 20, 180, 315), L(15, 22, 15, 100), L(0, 50, 35, 50));
-  add('g', A(27, 75, 25, 0, 360), L(52, 50, 52, 125), A(30, 125, 22, 0, 150));
-  add('h', L(5, 0, 5, 100), A(30, 75, 25, 180, 360), L(55, 75, 55, 100));
-  add('i', L(25, 50, 25, 100), DOT(25, 30));
-  add('j', L(40, 50, 40, 125), A(20, 125, 20, 0, 120), DOT(40, 30));
-  add('k', L(5, 0, 5, 100), L(5, 80, 45, 50), L(17, 71, 48, 100));
-  add('k', L(5, 0, 5, 100), L(5, 75, 45, 50), L(5, 75, 45, 100));
-  add('l', L(25, 0, 25, 100));
-  add('m', L(5, 50, 5, 100), A(20, 68, 15, 180, 360), L(35, 68, 35, 100), A(50, 68, 15, 180, 360), L(65, 68, 65, 100));
-  add('n', L(5, 50, 5, 100), A(30, 75, 25, 180, 360), L(55, 75, 55, 100));
-  add('o', A(30, 75, 25, 0, 360));
-  add('p', L(5, 50, 5, 140), A(30, 75, 25, 0, 360));
-  add('q', A(27, 75, 25, 0, 360), L(52, 50, 52, 140));
-  add('q', A(27, 75, 25, 0, 360), L(52, 50, 52, 140), L(52, 140, 64, 128));
-  add('r', L(5, 50, 5, 100), A(30, 75, 25, 180, 300));
-  add('s', A(30, 63, 13, -20, -270), A(30, 88, 13, -90, 160));
-  add('t', L(25, 10, 25, 90), A(37, 90, 12, 180, 90), L(8, 50, 42, 50));
-  add('t', L(25, 10, 25, 100), L(8, 50, 42, 50));
-  add('u', L(5, 50, 5, 75), A(30, 75, 25, 180, 0), L(55, 50, 55, 100));
-  add('v', L(5, 50, 30, 100), L(30, 100, 55, 50));
-  add('w', P([0, 50], [17, 100], [34, 55], [51, 100], [68, 50]));
-  add('x', L(5, 50, 55, 100), L(55, 50, 5, 100));
-  add('y', L(5, 50, 30, 100), L(55, 50, 18, 140));
-  add('y', L(5, 50, 5, 75), A(30, 75, 25, 180, 0), L(55, 50, 55, 125), A(35, 125, 20, 0, 120));
-  add('z', P([5, 50], [55, 50], [5, 100], [55, 100]));
-  // capitals whose shape differs from the lowercase form
-  add('a', L(5, 100, 30, 20), L(30, 20, 55, 100), L(15, 70, 45, 70));
-  add('b', L(5, 20, 5, 100), A(8, 40, 20, 270, 90), A(8, 80, 22, 270, 90));
-  add('d', L(5, 20, 5, 100), A(5, 60, 40, 270, 90));
-  add('e', L(5, 20, 5, 100), L(5, 20, 45, 20), L(5, 60, 38, 60), L(5, 100, 45, 100));
-  add('f', L(5, 20, 5, 100), L(5, 20, 45, 20), L(5, 60, 38, 60));
-  add('g', A(35, 60, 35, 20, 315), L(68, 72, 68, 60), L(68, 60, 45, 60));
-  add('h', L(5, 20, 5, 100), L(55, 20, 55, 100), L(5, 60, 55, 60));
-  add('i', L(30, 20, 30, 100), L(15, 20, 45, 20), L(15, 100, 45, 100));
-  add('j', L(45, 20, 45, 85), A(28, 85, 17, 0, 180));
-  add('l', L(5, 20, 5, 100), L(5, 100, 50, 100));
-  add('m', P([5, 100], [5, 20], [30, 70], [55, 20], [55, 100]));
-  add('n', P([5, 100], [5, 20], [55, 100], [55, 20]));
-  add('p', L(5, 20, 5, 100), A(8, 40, 20, 270, 90));
-  add('q', A(30, 60, 35, 0, 360), L(40, 75, 60, 100));
-  add('r', L(5, 20, 5, 100), A(8, 40, 20, 270, 90), L(8, 60, 50, 100));
-  add('t', L(30, 20, 30, 100), L(5, 20, 55, 20));
-  add('y', L(5, 20, 30, 60), L(55, 20, 30, 60), L(30, 60, 30, 100));
-
-  function resample(strokes, n) {
-    var total = 0, s, i;
-    for (s = 0; s < strokes.length; s++) for (i = 1; i < strokes[s].length; i++) total += dist(strokes[s][i - 1], strokes[s][i]);
-    var I = total / Math.max(1, n - strokes.length), D = 0, out = [];
-    if (I === 0) I = 1;
-    for (s = 0; s < strokes.length; s++) {
-      var st = strokes[s];
-      out.push({ x: st[0].x, y: st[0].y, id: s });
-      for (i = 1; i < st.length; i++) {
-        var prev = st[i - 1], cur = st[i], d = dist(prev, cur);
-        while (D + d >= I && d > 0) {
-          var t = (I - D) / d;
-          var q = { x: prev.x + t * (cur.x - prev.x), y: prev.y + t * (cur.y - prev.y), id: s };
-          out.push(q); d -= (I - D); prev = q; D = 0;
-        }
-        D += d;
-      }
-    }
-    while (out.length < n) out.push(out[out.length - 1]);
-    return out.slice(0, n);
-  }
-  function normalize(strokes) {
-    var pts = resample(strokes, N), i, p;
-    var minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-    for (i = 0; i < pts.length; i++) { p = pts[i]; if (p.x < minX) minX = p.x; if (p.y < minY) minY = p.y; if (p.x > maxX) maxX = p.x; if (p.y > maxY) maxY = p.y; }
-    var size = Math.max(maxX - minX, maxY - minY) || 1, cx = 0, cy = 0;
-    var out = pts.map(function (p) { var q = { x: (p.x - minX) / size, y: (p.y - minY) / size, id: p.id }; cx += q.x; cy += q.y; return q; });
-    cx /= out.length; cy /= out.length;
-    for (i = 0; i < out.length; i++) { out[i].x -= cx; out[i].y -= cy; }
-    return out;
-  }
-  function cloudDistance(a, b, start) {
-    var n = a.length, matched = new Array(n), sum = 0, i = start, j;
-    for (j = 0; j < n; j++) matched[j] = false;
-    do {
-      var idx = -1, min = Infinity;
-      for (j = 0; j < n; j++) if (!matched[j]) { var d = dist(a[i], b[j]); if (d < min) { min = d; idx = j; } }
-      matched[idx] = true;
-      sum += (1 - ((i - start + n) % n) / n) * min;
-      i = (i + 1) % n;
-    } while (i !== start);
-    return sum;
-  }
-  function greedyMatch(a, b) {
-    var n = a.length, step = Math.floor(Math.sqrt(n)), min = Infinity, i;
-    for (i = 0; i < n; i += step) { var d1 = cloudDistance(a, b, i), d2 = cloudDistance(b, a, i); if (d1 < min) min = d1; if (d2 < min) min = d2; }
-    return min;
-  }
-  var TEMPLATES = RAW.map(function (t) { return { letter: t.letter, pts: normalize(t.strokes) }; });
-  function recognize(strokes) {
-    var pts = normalize(strokes), res = [], seen = {}, i;
-    for (i = 0; i < TEMPLATES.length; i++) res.push({ letter: TEMPLATES[i].letter, d: greedyMatch(pts, TEMPLATES[i].pts) });
-    res.sort(function (a, b) { return a.d - b.d; });
-    var out = [];
-    for (i = 0; i < res.length; i++) if (!seen[res[i].letter]) { seen[res[i].letter] = true; out.push(res[i]); }
-    return out;
-  }
-  function read(strokes, expected, factor) {
-    factor = factor || 1.2;
-    var c = recognize(strokes);
-    if (!c.length) return { letter: '', sure: false };
-    if (!expected || c[0].letter === expected) return { letter: c[0].letter, sure: true, d: c[0].d };
-    for (var i = 1; i < Math.min(3, c.length); i++) if (c[i].letter === expected && c[i].d <= c[0].d * factor) return { letter: expected, sure: false, d: c[i].d };
-    return { letter: c[0].letter, sure: true, d: c[0].d };
-  }
-  return { recognize: recognize, read: read };
-})();
 </script>
 
 <script>
@@ -848,32 +710,33 @@ function buildType(area) {
   W.showFilled = function () {};
   if (!/Mobi|Android|iPhone|iPad/i.test(navigator.userAgent)) setTimeout(function () { inp.focus(); }, 350);
 }
+/* Write mode: she writes the word by hand, then checks it herself against the real spelling (no letter recognition;
+   the old recognizer misread kids' handwriting too often and marked correct words wrong). */
 function buildWrite(area) {
-  var wrap = h('<div><div class="eyebrow" style="margin-bottom:8px">Write one letter in each box</div><div class="boxes" id="boxes"></div><div class="row center" style="margin-top:10px"><button class="btn sm ghost" id="clearAll">🧽 Clear all</button></div></div>');
+  var wrap = h('<div><div class="eyebrow" style="margin-bottom:8px">Write one letter in each box, then check it</div><div class="boxes" id="boxes"></div><div class="row center" style="margin-top:10px"><button class="btn sm ghost" id="clearAll">🧽 Clear all</button></div></div>');
   area.appendChild(wrap);
   var boxesEl = $('#boxes', wrap);
-  W.target.split('').forEach(function (ch, i) { boxesEl.appendChild(makeBox(i, ch)); });
+  W.target.split('').forEach(function (ch, i) { boxesEl.appendChild(makeBox(i)); });
   $('#clearAll', wrap).addEventListener('click', function () { W.boxes.forEach(function (b) { b.clear(); }); });
-  W.get = function () { return W.boxes.map(function (b) { return b.strokes.length ? (b.letter || '?') : ''; }).join(''); };
+  W.get = function () { return ''; };
+  W.filled = function () { return W.boxes.filter(function (b) { return b.strokes.length; }).length; };
   W.reset = function () { W.boxes.forEach(function (b) { b.clear(); }); };
-  W.pending = function () { return W.boxes.some(function (b) { return b.timer; }); };
 }
-function makeBox(i, expected) {
-  var box = h('<div class="box"><canvas aria-label="Letter ' + (i + 1) + '"></canvas><span class="guess"></span><button class="erase" aria-label="Erase letter ' + (i + 1) + '">×</button></div>');
-  var cv = box.querySelector('canvas'), ctx = cv.getContext('2d'), guess = box.querySelector('.guess');
-  var st = { strokes: [], letter: '', sure: true, cur: null, timer: 0 };
+function makeBox(i) {
+  var box = h('<div class="box"><canvas aria-label="Letter ' + (i + 1) + '"></canvas><button class="erase" aria-label="Erase letter ' + (i + 1) + '">×</button></div>');
+  var cv = box.querySelector('canvas'), ctx = cv.getContext('2d');
+  var st = { strokes: [], cur: null };
   function strokeColor() { return getComputedStyle(document.documentElement).getPropertyValue('--violet').trim() || '#7C4DFF'; }
   function size() { var r = box.getBoundingClientRect(); var dpr = window.devicePixelRatio || 1; cv.width = Math.max(1, r.width * dpr); cv.height = Math.max(1, r.height * dpr); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); redraw(); }
   function pen() { ctx.lineWidth = 5; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = strokeColor(); }
   function redraw() { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.restore(); pen(); st.strokes.forEach(function (s) { ctx.beginPath(); ctx.moveTo(s[0].x, s[0].y); for (var k = 1; k < s.length; k++) ctx.lineTo(s[k].x, s[k].y); if (s.length === 1) ctx.lineTo(s[0].x + 0.1, s[0].y + 0.1); ctx.stroke(); }); }
   function pt(e) { var r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-  function recognizeLater() { clearTimeout(st.timer); st.timer = setTimeout(function () { st.timer = 0; if (!st.strokes.length) { st.letter = ''; guess.textContent = ''; return; } var r = Recog.read(st.strokes, expected); st.letter = r.letter; st.sure = r.sure; guess.textContent = r.letter; guess.classList.toggle('soft', !r.sure); if (S.mode === 'sentence') renderSentenceLine(W.get()); }, 420); }
   cv.addEventListener('pointerdown', function (e) { e.preventDefault(); cv.setPointerCapture(e.pointerId); audio(); st.cur = [pt(e)]; pen(); ctx.beginPath(); ctx.moveTo(st.cur[0].x, st.cur[0].y); });
   cv.addEventListener('pointermove', function (e) { if (!st.cur) return; var p = pt(e); st.cur.push(p); ctx.lineTo(p.x, p.y); ctx.stroke(); ctx.beginPath(); ctx.moveTo(p.x, p.y); });
-  function up(e) { if (!st.cur) return; var s = st.cur; st.cur = null; if (s.length === 1) { s.push({ x: s[0].x + 0.5, y: s[0].y + 0.5 }); } st.strokes.push(s); box.classList.add('filled'); redraw(); recognizeLater(); }
+  function up(e) { if (!st.cur) return; var s = st.cur; st.cur = null; if (s.length === 1) { s.push({ x: s[0].x + 0.5, y: s[0].y + 0.5 }); } st.strokes.push(s); box.classList.add('filled'); redraw(); }
   cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
   box.querySelector('.erase').addEventListener('click', function () { api.clear(); sfx.pop(); });
-  var api = { strokes: st.strokes, get letter() { return st.letter; }, get timer() { return st.timer; }, clear: function () { st.strokes.length = 0; st.letter = ''; guess.textContent = ''; box.classList.remove('filled'); redraw(); if (S.mode === 'sentence') renderSentenceLine(W.get()); } };
+  var api = { strokes: st.strokes, clear: function () { st.strokes.length = 0; box.classList.remove('filled'); redraw(); } };
   W.boxes.push(api);
   requestAnimationFrame(size);
   return box;
@@ -935,11 +798,31 @@ function lcsMarks(attempt, target) {
 }
 function check() {
   if (!W || W.done) return;
-  if (W.pending && W.pending()) { setTimeout(check, 450); return; }
-  var ans = W.get(), fb = $('#fb');
+  var fb = $('#fb');
+  if (currentInput() === 'write' && S.mode !== 'sentence') {
+    if (W.filled() < W.target.length) { fb.innerHTML = '<span class="no">Write a letter in every box first!</span>'; return; }
+    return selfCheck();
+  }
+  var ans = W.get();
   if (!ans.length) { fb.innerHTML = '<span class="no">' + (currentInput() === 'type' ? 'Type the word first!' : 'Fill in the boxes first!') + '</span>'; return; }
   if (currentInput() !== 'type' && ans.replace(/\?/g, '').length < W.target.length) { fb.innerHTML = '<span class="no">Fill in every box first!</span>'; return; }
   if (ans.toLowerCase() === W.target) onCorrect(); else onWrong(ans);
+}
+function selfCheck() {
+  var fb = $('#fb'), chk = $('#check');
+  chk.hidden = true;
+  fb.innerHTML = '<div class="note">Look at each letter. Does yours match?</div><div class="reveal">' + esc(W.word) + '</div>' +
+    '<div class="row center" style="margin-top:8px"><button class="btn mint" id="gotIt">✓ I got it!</button><button class="btn ghost" id="missedIt">✗ I missed one</button></div>';
+  hush(); spellOut(W.word);
+  $('#gotIt').addEventListener('click', function () { chk.hidden = false; onCorrect(); });
+  $('#missedIt').addEventListener('click', function () {
+    W.misses++;
+    S.results[S.idx] = false; $$('.pip')[S.idx].className = 'pip now';
+    hawkReact('oops');
+    fb.innerHTML = '<span class="no">Good checking! Copy it carefully:</span><div class="reveal">' + esc(W.word) + '</div>';
+    hush(); say('Good checking! Copy it carefully.', 1); say(W.word, 0.8);
+    W.reset(); chk.hidden = false;
+  });
 }
 function onCorrect() {
   W.done = true;
