@@ -220,6 +220,39 @@ details.words{margin-top:12px} details.words summary{cursor:pointer;font-weight:
 .switch button{min-width:74px}
 .note{color:var(--ink-soft);font-size:.95rem;margin:6px 0}
 .sr{position:absolute;left:-9999px}
+
+/* ---------- Thanksgiving theme (FALL_THEME; on only between the dates in FALL_FROM/FALL_UNTIL) ---------- */
+:root.fall{
+  --bg:#FBF3E8; --surface:#FFFFFF; --surface-2:#F6E6D2; --ink:#3A2416; --ink-soft:#7A5A44;
+  --violet:#C8571B; --violet-deep:#9A3E0F; --pink:#B23A48; --pink-deep:#862634;
+  --sun:#F2B33D; --sun-deep:#C98A10; --sun-ink:#3A2A00;
+  --mint:#5F7A32; --mint-deep:#46601F; --coral:#E07A3F; --coral-deep:#B9531F; --sky:#D9822B;
+  --line:#EBD5BC; --shadow:0 10px 30px rgba(120,60,20,.12); --dots:rgba(200,87,27,.08);
+}
+@media (prefers-color-scheme: dark){
+  :root.fall:not([data-theme="light"]){
+    --bg:#22160F; --surface:#2E1F16; --surface-2:#3B291D; --ink:#FBEFE3; --ink-soft:#CDB49E;
+    --violet:#C4612A; --violet-deep:#8A3C14; --pink:#B8404F; --pink-deep:#862634;
+    --sun:#F5C155; --sun-deep:#C99418; --mint:#7F9C45; --mint-deep:#5F7A32; --coral:#F08A55; --coral-deep:#E07A3F; --sky:#F0A050;
+    --line:#57402E; --shadow:0 10px 30px rgba(0,0,0,.35); --dots:rgba(232,121,58,.10);
+  }
+}
+:root.fall[data-theme="dark"]{
+  --bg:#22160F; --surface:#2E1F16; --surface-2:#3B291D; --ink:#FBEFE3; --ink-soft:#CDB49E;
+  --violet:#C4612A; --violet-deep:#8A3C14; --pink:#B8404F; --pink-deep:#862634;
+  --sun:#F5C155; --sun-deep:#C99418; --mint:#7F9C45; --mint-deep:#5F7A32; --coral:#F08A55; --coral-deep:#E07A3F; --sky:#F0A050;
+  --line:#57402E; --shadow:0 10px 30px rgba(0,0,0,.35); --dots:rgba(232,121,58,.10);
+}
+.fallban{display:flex;align-items:center;gap:12px;margin-bottom:14px;padding:12px 16px;border-radius:22px;
+  background:linear-gradient(100deg,var(--surface-2),var(--surface));border:2px solid var(--line);box-shadow:var(--shadow)}
+.fallban .turkey{width:64px;height:64px;flex:0 0 auto}
+.fallban h2{font-size:1.35rem;color:var(--violet-deep)}
+.fallban p{margin:2px 0 0;color:var(--ink-soft);font-weight:700;font-size:.95rem}
+@media (prefers-color-scheme: dark){:root.fall:not([data-theme="light"]) .fallban h2{color:var(--sun)}}
+:root.fall[data-theme="dark"] .fallban h2{color:var(--sun)}
+.fallban .turkey .tail{transform-origin:32px 40px;animation:tfan 3.2s ease-in-out infinite}
+@keyframes tfan{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@media (prefers-reduced-motion:reduce){.fallban .turkey .tail{animation:none}}
 </style>
 
 <div id="app" role="application" aria-label="Spelling Hawks"></div>
@@ -422,12 +455,34 @@ function sayWord(w) { hush(); say(w, 0.8); }
 function saySentence(w, blank) { var s = sentenceFor(w); if (!s) return; say(s.replace('___', blank ? 'blank' : w), 0.9); }
 function spellOut(w) { say(w.toUpperCase().split('').join(', '), 0.85); }
 
+/* ---------- Thanksgiving theme (FALL_THEME) ---------- */
+// Shows from FALL_FROM up to (not including) FALL_UNTIL, then the normal theme comes back by itself.
+var FALL_FROM = '2026-11-20', FALL_UNTIL = '2026-11-30';
+var FALL = (function () { var d = new Date(), t = d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2); return t >= FALL_FROM && t < FALL_UNTIL; })();
+if (FALL) document.documentElement.classList.add('fall');
+function turkeySvg() {
+  var tail = [['#B23A48', -60], ['#E07A3F', -30], ['#F2B33D', 0], ['#E07A3F', 30], ['#B23A48', 60]];
+  return '<svg class="turkey" viewBox="0 0 64 64" aria-hidden="true"><g class="tail">' +
+    tail.map(function (f) { return '<ellipse cx="32" cy="22" rx="7" ry="17" fill="' + f[0] + '" transform="rotate(' + f[1] + ' 32 40)"/>'; }).join('') + '</g>' +
+    '<path d="M27 54 v6 M37 54 v6 M24 60 h6 M34 60 h6" stroke="#E0A030" stroke-width="2.4" stroke-linecap="round"/>' +
+    '<ellipse cx="32" cy="43" rx="13" ry="12" fill="#7B4B2A"/><ellipse cx="32" cy="46" rx="8" ry="7" fill="#A06A3E"/>' +
+    '<circle cx="32" cy="27" r="8" fill="#8A5530"/><circle cx="29" cy="25.5" r="2.2" fill="#fff"/><circle cx="35" cy="25.5" r="2.2" fill="#fff"/>' +
+    '<circle cx="29.3" cy="26" r="1.1" fill="#2A1A10"/><circle cx="35.3" cy="26" r="1.1" fill="#2A1A10"/>' +
+    '<path d="M30 29 L34 29 L32 32.5Z" fill="#F2B33D"/><path d="M33.5 31 q2 3 0 6 q-2 -1 -1.5 -4z" fill="#D8343F"/></svg>';
+}
+function fallBanner() {
+  return FALL ? '<section class="fallban" role="note">' + turkeySvg() + '<div><h2>Happy Thanksgiving Break!</h2><p>No new words this week. Enjoy the holiday! 🍂</p></div></section>' : '';
+}
+var LEAF = new Path2D('M0 -10 C4 -7 7 -3 6 2 C5 6 2 8 0 10 C-2 8 -5 6 -6 2 C-7 -3 -4 -7 0 -10Z');
+var LEAF_VEIN = new Path2D('M0 -8 L0 12');
+
 /* ---------- confetti ---------- */
 var fx = $('#fx'), fctx = fx.getContext('2d'), parts = [], fxRaf = 0;
 function confetti(origin) {
   if (reduced) return;
   var dpr = window.devicePixelRatio || 1; fx.width = innerWidth * dpr; fx.height = innerHeight * dpr; fctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   var colors = ['#2563C9', '#E2683C', '#F5B82E', '#2FB57E', '#5DB8F0', '#7B4B2A'];
+  if (FALL) colors = ['#C8571B', '#E07A3F', '#F2B33D', '#B23A48', '#8A5530', '#6E8B3D'];
   var ox = origin ? origin.x : innerWidth / 2, oy = origin ? origin.y : innerHeight * 0.42, spread = origin ? 30 : 160;
   parts = [];
   for (var i = 0; i < 160; i++) parts.push({ x: ox + (Math.random() - .5) * spread, y: oy, vx: (Math.random() - .5) * 16, vy: -Math.random() * 15 - 5, w: 7 + Math.random() * 7, h: 4 + Math.random() * 6, r: Math.random() * Math.PI, vr: (Math.random() - .5) * .35, c: pick(colors), star: origin && Math.random() < .3, life: 1 });
@@ -436,10 +491,10 @@ function confetti(origin) {
   (function loop(now) {
     var el = (now - t0) / 1000;
     fctx.clearRect(0, 0, innerWidth, innerHeight);
-    parts.forEach(function (p) { p.vy += 0.42; p.x += p.vx; p.y += p.vy; p.vx *= 0.99; p.r += p.vr; p.life = Math.max(0, 1 - Math.max(0, el - 1.6) / 0.9);
+    parts.forEach(function (p) { if (FALL) { p.vy = Math.min(p.vy + 0.3, 3.2); p.vx *= 0.97; p.x += p.vx + Math.sin(el * 3 + p.h) * 1.6; } else { p.vy += 0.42; p.x += p.vx; } p.y += p.vy; p.vx *= 0.99; p.r += p.vr; p.life = Math.max(0, 1 - Math.max(0, el - (FALL ? 2.6 : 1.6)) / 0.9);
       fctx.save(); fctx.translate(p.x, p.y); fctx.rotate(p.r); fctx.globalAlpha = p.life; fctx.fillStyle = p.c;
-      if (p.star) { fctx.fill(new Path2D(starPath(0, 0, p.w * .8, p.w * .33, 5))); } else fctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); fctx.restore(); });
-    if (el < 2.6) fxRaf = requestAnimationFrame(loop); else fctx.clearRect(0, 0, innerWidth, innerHeight);
+      if (FALL) { var k = p.w / 9; fctx.scale(k, k * (0.6 + 0.4 * Math.abs(Math.cos(el * 4 + p.h)))); fctx.fill(LEAF); fctx.strokeStyle = 'rgba(60,30,10,.35)'; fctx.lineWidth = 1; fctx.stroke(LEAF_VEIN); } else if (p.star) { fctx.fill(new Path2D(starPath(0, 0, p.w * .8, p.w * .33, 5))); } else fctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); fctx.restore(); });
+    if (el < (FALL ? 3.6 : 2.6)) fxRaf = requestAnimationFrame(loop); else fctx.clearRect(0, 0, innerWidth, innerHeight);
   })(t0);
 }
 
@@ -551,7 +606,7 @@ function renderHome() {
   var parts = [['all', 'All ' + cur.words.length]];
   if (cur.words.length > 12) { for (var i = 0; i < cur.words.length; i += 10) { var end = Math.min(cur.words.length, i + 10); parts.push([String(i), (i + 1) + '–' + end]); } }
   if (parts.every(function (p) { return p[0] !== homePart; })) homePart = 'all';
-  app.innerHTML =
+  app.innerHTML = fallBanner() +
     '<header class="top">' + hawkSvg() + '<div><h1>Spelling Hawks</h1><p class="sub">' + (kidName() ? 'Hi, ' + esc(kidName()) + '! ' : '') + '⭐ ' + store.stars + ' stars · ' + masteredCount(all) + ' of ' + all.length + ' words mastered</p></div></header>' +
     '<section class="card hero"><div class="eyebrow">This week\'s words</div><h2>Week of ' + fmt(cur.id) + '</h2><p class="meta">' + esc(testLine) + (testLine ? ' · ' : '') + cur.words.length + ' words</p>' +
     '<div class="bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + cur.words.length + '" aria-valuenow="' + masteredCount(cur.words) + '" aria-label="Words mastered this week"><i style="width:' + Math.round(100 * masteredCount(cur.words) / cur.words.length) + '%"></i></div>' +
